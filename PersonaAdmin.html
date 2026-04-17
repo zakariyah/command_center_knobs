@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Persona Admin — Test Drive Command Center</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body, #root { width: 100%; min-height: 100%; background: #0c1120; }
+    select option { background: #12192a; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #1e2a40; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useCallback } = React;
+
+    const C = {
+      bg:        "#0c1120",
+      surface:   "#12192a",
+      surface2:  "#161f32",
+      topbar:    "#0a0e1a",
+      border:    "#1e2a40",
+      accent:    "#28c7f7",
+      green:     "#2ed37a",
+      red:       "#f24747",
+      yellow:    "#ffbf1e",
+      purple:    "#a78bfa",
+      text:      "#ecf0f6",
+      textDim:   "#8095b2",
+      textFaint: "#405165",
+    };
+
+    const STORAGE_KEY = "td_personas";
+
+    /* ── Default personas — mirrors TestDriveCommandCenter.html ── */
+    const DEFAULT_PERSONAS = {
+      showroom_manager: {
+        label: "Showroom Manager",
+        badge: "Showroom",
+        color: "#ffbf1e",
+        permissions: {
+          switchBrand:   false,
+          slotDuration:  false,
+          maxBookings:   true,
+          openTime:      true,
+          closeTime:     true,
+          activeDays:    true,
+          advanceNotice: false,
+          maxDays:       false,
+          leadTags:      true,
+          notif_0:       true,
+          notif_1:       true,
+          notif_2:       false,
+          notif_3:       false,
+        },
+      },
+      brand_manager: {
+        label: "Brand Manager",
+        badge: "Brand",
+        color: "#28c7f7",
+        permissions: {
+          switchBrand:   true,
+          slotDuration:  true,
+          maxBookings:   true,
+          openTime:      true,
+          closeTime:     true,
+          activeDays:    true,
+          advanceNotice: true,
+          maxDays:       true,
+          leadTags:      true,
+          notif_0:       true,
+          notif_1:       true,
+          notif_2:       true,
+          notif_3:       true,
+        },
+      },
+    };
+
+    /* Human-readable metadata for each permission key */
+    const PERMISSION_META = [
+      { group: "Brand Access", items: [
+        { key: "switchBrand",   label: "Switch Brand",               note: "Can switch between car brands in the top bar" },
+      ]},
+      { group: "Scheduling", items: [
+        { key: "slotDuration",  label: "Slot Duration",              note: "Brand-wide — applies across all showrooms" },
+        { key: "maxBookings",   label: "Max Bookings per Customer",  note: "Per-showroom setting" },
+      ]},
+      { group: "Operating Hours", items: [
+        { key: "openTime",      label: "Opening Time",               note: "Per-showroom" },
+        { key: "closeTime",     label: "Closing Time",               note: "Per-showroom" },
+        { key: "activeDays",    label: "Active Days",                note: "Per-showroom" },
+      ]},
+      { group: "Booking Window", items: [
+        { key: "advanceNotice", label: "Min. Advance Notice",        note: "Brand-wide — shared across all showrooms" },
+        { key: "maxDays",       label: "Max Days in Advance",        note: "Brand-wide — shared across all showrooms" },
+      ]},
+      { group: "Leads", items: [
+        { key: "leadTags",      label: "Lead Priority Tags",         note: "Per-showroom HOT / WARM / COLD assignment" },
+      ]},
+      { group: "Notifications", items: [
+        { key: "notif_0",       label: "WhatsApp Confirmation",      note: "Per-showroom" },
+        { key: "notif_1",       label: "Email Reminder (24h)",       note: "Per-showroom" },
+        { key: "notif_2",       label: "Outbound Qualification Call",note: "Brand-wide" },
+        { key: "notif_3",       label: "No-show Alert",              note: "Brand-wide" },
+      ]},
+    ];
+
+    const ALL_KEYS = PERMISSION_META.flatMap(g => g.items.map(i => i.key));
+
+    function loadPersonas() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return JSON.parse(JSON.stringify(DEFAULT_PERSONAS));
+    }
+
+    /* ── Toggle component ── */
+    function Toggle({ checked, onChange }) {
+      return (
+        <div
+          onClick={() => onChange(!checked)}
+          style={{
+            width: 36, height: 20, borderRadius: 10, flexShrink: 0, cursor: "pointer",
+            background: checked ? C.green : C.border,
+            position: "relative", transition: "background 0.2s",
+            boxShadow: checked ? `0 0 8px ${C.green}55` : "none",
+          }}
+        >
+          <div style={{
+            position: "absolute", top: 2, left: checked ? 17 : 2,
+            width: 16, height: 16, borderRadius: "50%", background: "#fff",
+            transition: "left 0.18s",
+          }} />
+        </div>
+      );
+    }
+
+    /* ── Color dot picker ── */
+    const PRESET_COLORS = ["#28c7f7","#ffbf1e","#2ed37a","#f24747","#a78bfa","#f97316","#ec4899","#e2e8f0"];
+
+    function ColorPicker({ value, onChange }) {
+      return (
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+          {PRESET_COLORS.map(c => (
+            <div
+              key={c}
+              onClick={() => onChange(c)}
+              style={{
+                width:20, height:20, borderRadius:"50%", background:c, cursor:"pointer",
+                border: value === c ? `2px solid #fff` : "2px solid transparent",
+                boxShadow: value === c ? `0 0 6px ${c}` : "none",
+                transition: "all 0.15s",
+              }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    /* ── Main Admin App ── */
+    function PersonaAdmin() {
+      const [personas, setPersonas] = useState(loadPersonas);
+      const [saved, setSaved]       = useState(false);
+      const [copied, setCopied]     = useState(false);
+      const [addingPersona, setAddingPersona] = useState(false);
+      const [newLabel, setNewLabel] = useState("");
+      const [newBadge, setNewBadge] = useState("");
+      const [newColor, setNewColor] = useState(C.accent);
+      const [confirmDelete, setConfirmDelete] = useState(null);
+
+      const personaKeys = Object.keys(personas);
+
+      const togglePermission = (personaKey, permKey) => {
+        setPersonas(prev => ({
+          ...prev,
+          [personaKey]: {
+            ...prev[personaKey],
+            permissions: {
+              ...prev[personaKey].permissions,
+              [permKey]: !prev[personaKey].permissions[permKey],
+            },
+          },
+        }));
+        setSaved(false);
+      };
+
+      const updateField = (personaKey, field, value) => {
+        setPersonas(prev => ({
+          ...prev,
+          [personaKey]: { ...prev[personaKey], [field]: value },
+        }));
+        setSaved(false);
+      };
+
+      const addPersona = () => {
+        if (!newLabel.trim()) return;
+        const key = newLabel.trim().toLowerCase().replace(/\s+/g, "_");
+        const defaultPerms = Object.fromEntries(ALL_KEYS.map(k => [k, false]));
+        setPersonas(prev => ({
+          ...prev,
+          [key]: {
+            label: newLabel.trim(),
+            badge: newBadge.trim() || newLabel.trim().split(" ")[0],
+            color: newColor,
+            permissions: defaultPerms,
+          },
+        }));
+        setNewLabel(""); setNewBadge(""); setNewColor(C.accent);
+        setAddingPersona(false);
+        setSaved(false);
+      };
+
+      const deletePersona = key => {
+        setPersonas(prev => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        setConfirmDelete(null);
+        setSaved(false);
+      };
+
+      const handleSave = () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(personas));
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2500);
+      };
+
+      const handleReset = () => {
+        const fresh = JSON.parse(JSON.stringify(DEFAULT_PERSONAS));
+        setPersonas(fresh);
+        setSaved(false);
+      };
+
+      const handleCopy = () => {
+        const json = JSON.stringify(personas, null, 2);
+        navigator.clipboard.writeText(json).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        });
+      };
+
+      const jsonOutput = JSON.stringify(personas, null, 2);
+
+      return (
+        <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"Inter, system-ui, sans-serif", color:C.text }}>
+
+          {/* Top Bar */}
+          <div style={{ background:C.topbar, padding:"0 24px", height:50, display:"flex", alignItems:"center", justifyContent:"space-between", borderBottom:`1px solid ${C.border}`, position:"sticky", top:0, zIndex:10 }}>
+            <div style={{ display:"flex", alignItems:"center", gap:16 }}>
+              <div style={{ lineHeight:1.2 }}>
+                <div style={{ color:"#fff", fontSize:15, fontWeight:700 }}>Al-Futtaim</div>
+                <div style={{ color:C.accent, fontSize:10, letterSpacing:"0.05em" }}>Automotive</div>
+              </div>
+              <div style={{ width:1, height:24, background:C.border }} />
+              <span style={{ color:C.textDim, fontSize:14, fontWeight:600 }}>Persona Permissions Admin</span>
+            </div>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <button
+                onClick={handleReset}
+                style={{ background:"transparent", border:`1px solid ${C.border}`, color:C.textDim, padding:"6px 14px", borderRadius:6, fontSize:12.5, cursor:"pointer", fontFamily:"inherit" }}
+              >Reset to Defaults</button>
+              <button
+                onClick={handleSave}
+                style={{ background: saved ? C.green : C.accent, color:C.topbar, border:"none", padding:"6px 18px", borderRadius:6, fontSize:13, fontWeight:700, cursor:"pointer", fontFamily:"inherit", transition:"background 0.2s", minWidth:120 }}
+              >
+                {saved ? "✓ Saved" : "Save & Apply"}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ maxWidth:1100, margin:"0 auto", padding:"24px 24px 48px" }}>
+
+            {/* Info banner */}
+            <div style={{ background:"rgba(40,199,247,0.06)", border:`1px solid rgba(40,199,247,0.18)`, borderRadius:8, padding:"10px 16px", marginBottom:24, display:"flex", alignItems:"center", gap:12 }}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink:0, color:C.accent }}>
+                <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
+                <path d="M8 7v5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+                <circle cx="8" cy="5" r="0.8" fill="currentColor"/>
+              </svg>
+              <span style={{ fontSize:13, color:C.textDim }}>
+                Changes are saved to <code style={{ background:"rgba(255,255,255,0.07)", padding:"1px 6px", borderRadius:4, fontSize:12, color:C.accent }}>localStorage</code> and picked up automatically by the Command Center on next load.
+                Use <strong style={{ color:C.text }}>Save &amp; Apply</strong> to persist, or <strong style={{ color:C.text }}>Copy JSON</strong> to export.
+              </span>
+            </div>
+
+            {/* Permissions Matrix */}
+            <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden", marginBottom:24 }}>
+
+              {/* Matrix header */}
+              <div style={{
+                display:"grid",
+                gridTemplateColumns:`220px repeat(${personaKeys.length}, 1fr) 44px`,
+                borderBottom:`1px solid ${C.border}`,
+                background:C.topbar,
+              }}>
+                <div style={{ padding:"12px 16px", fontSize:11, fontWeight:700, color:C.textFaint, letterSpacing:"0.1em" }}>PERMISSION</div>
+                {personaKeys.map(key => {
+                  const p = personas[key];
+                  return (
+                    <div key={key} style={{ padding:"10px 12px", borderLeft:`1px solid ${C.border}` }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
+                        <input
+                          value={p.label}
+                          onChange={e => updateField(key, "label", e.target.value)}
+                          style={{ background:"transparent", border:"none", color:"#fff", fontSize:13, fontWeight:700, outline:"none", fontFamily:"inherit", width:"100%", cursor:"text" }}
+                        />
+                      </div>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        <span style={{ fontSize:10, color:C.textFaint }}>Badge:</span>
+                        <input
+                          value={p.badge}
+                          onChange={e => updateField(key, "badge", e.target.value)}
+                          style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:4, color:C.textDim, fontSize:11, padding:"2px 6px", outline:"none", fontFamily:"inherit", width:70 }}
+                        />
+                        <div style={{ width:10, height:10, borderRadius:"50%", background:p.color, flexShrink:0, boxShadow:`0 0 6px ${p.color}` }} />
+                      </div>
+                      <div style={{ marginTop:8 }}>
+                        <ColorPicker value={p.color} onChange={c => updateField(key, "color", c)} />
+                      </div>
+                    </div>
+                  );
+                })}
+                {/* add persona column header */}
+                <div style={{ borderLeft:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                  <button
+                    onClick={() => setAddingPersona(true)}
+                    title="Add persona"
+                    style={{ width:28, height:28, borderRadius:"50%", border:`1px dashed ${C.border}`, background:"transparent", color:C.textFaint, cursor:"pointer", fontSize:18, display:"flex", alignItems:"center", justifyContent:"center" }}
+                  >+</button>
+                </div>
+              </div>
+
+              {/* Permission rows grouped */}
+              {PERMISSION_META.map((group, gi) => (
+                <div key={group.group}>
+                  {/* Group header */}
+                  <div style={{
+                    display:"grid",
+                    gridTemplateColumns:`220px repeat(${personaKeys.length}, 1fr) 44px`,
+                    background:"rgba(255,255,255,0.02)",
+                    borderBottom:`1px solid ${C.border}`,
+                  }}>
+                    <div style={{ padding:"6px 16px", gridColumn:`1 / -1` }}>
+                      <span style={{ fontSize:10, fontWeight:700, color:C.textFaint, letterSpacing:"0.1em", textTransform:"uppercase" }}>{group.group}</span>
+                    </div>
+                  </div>
+
+                  {/* Permission rows */}
+                  {group.items.map((perm, pi) => (
+                    <div
+                      key={perm.key}
+                      style={{
+                        display:"grid",
+                        gridTemplateColumns:`220px repeat(${personaKeys.length}, 1fr) 44px`,
+                        borderBottom: (gi < PERMISSION_META.length-1 || pi < group.items.length-1) ? `1px solid ${C.border}` : "none",
+                        background: pi % 2 === 1 ? "rgba(255,255,255,0.01)" : "transparent",
+                      }}
+                    >
+                      {/* Label */}
+                      <div style={{ padding:"10px 16px" }}>
+                        <div style={{ fontSize:13, color:C.text, fontWeight:500 }}>{perm.label}</div>
+                        {perm.note && <div style={{ fontSize:11, color:C.textFaint, marginTop:2 }}>{perm.note}</div>}
+                      </div>
+
+                      {/* Toggle per persona */}
+                      {personaKeys.map(pKey => {
+                        const val = personas[pKey].permissions[perm.key];
+                        return (
+                          <div key={pKey} style={{ padding:"10px 12px", borderLeft:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
+                            <Toggle checked={!!val} onChange={() => togglePermission(pKey, perm.key)} />
+                          </div>
+                        );
+                      })}
+                      <div style={{ borderLeft:`1px solid ${C.border}` }} />
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            {/* Add Persona Inline Form */}
+            {addingPersona && (
+              <div style={{ background:C.surface, border:`1px solid ${C.accent}`, borderRadius:10, padding:20, marginBottom:24 }}>
+                <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:14 }}>New Persona</div>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 160px", gap:12, marginBottom:14 }}>
+                  <div>
+                    <div style={{ fontSize:11.5, color:C.textDim, marginBottom:5 }}>Display Name</div>
+                    <input
+                      value={newLabel}
+                      onChange={e => setNewLabel(e.target.value)}
+                      placeholder="e.g. Regional Director"
+                      onKeyDown={e => e.key === "Enter" && addPersona()}
+                      style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:13, outline:"none", fontFamily:"inherit", width:"100%" }}
+                    />
+                  </div>
+                  <div>
+                    <div style={{ fontSize:11.5, color:C.textDim, marginBottom:5 }}>Badge Label</div>
+                    <input
+                      value={newBadge}
+                      onChange={e => setNewBadge(e.target.value)}
+                      placeholder="e.g. Regional"
+                      style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:13, outline:"none", fontFamily:"inherit", width:"100%" }}
+                    />
+                  </div>
+                </div>
+                <div style={{ marginBottom:14 }}>
+                  <div style={{ fontSize:11.5, color:C.textDim, marginBottom:8 }}>Persona Color</div>
+                  <ColorPicker value={newColor} onChange={setNewColor} />
+                </div>
+                <div style={{ fontSize:11.5, color:C.textFaint, marginBottom:14 }}>All permissions start as OFF — toggle them in the matrix after adding.</div>
+                <div style={{ display:"flex", gap:8 }}>
+                  <button onClick={addPersona} style={{ background:C.accent, color:C.topbar, border:"none", padding:"7px 18px", borderRadius:6, fontSize:13, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>Add Persona</button>
+                  <button onClick={() => setAddingPersona(false)} style={{ background:"transparent", border:`1px solid ${C.border}`, color:C.textDim, padding:"7px 14px", borderRadius:6, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>Cancel</button>
+                </div>
+              </div>
+            )}
+
+            {/* Delete persona buttons */}
+            <div style={{ display:"flex", gap:10, marginBottom:24, flexWrap:"wrap" }}>
+              {personaKeys.map(key => (
+                <div key={key}>
+                  {confirmDelete === key ? (
+                    <div style={{ display:"flex", alignItems:"center", gap:8, background:"rgba(242,71,71,0.1)", border:`1px solid ${C.red}`, borderRadius:6, padding:"6px 12px" }}>
+                      <span style={{ fontSize:12.5, color:C.red }}>Delete "{personas[key].label}"?</span>
+                      <button onClick={() => deletePersona(key)} style={{ background:C.red, color:"#fff", border:"none", padding:"3px 10px", borderRadius:4, fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>Yes</button>
+                      <button onClick={() => setConfirmDelete(null)} style={{ background:"transparent", border:`1px solid ${C.border}`, color:C.textDim, padding:"3px 10px", borderRadius:4, fontSize:12, cursor:"pointer", fontFamily:"inherit" }}>No</button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDelete(key)}
+                      style={{ background:"transparent", border:`1px solid ${C.border}`, color:C.textDim, padding:"5px 12px", borderRadius:6, fontSize:12, cursor:"pointer", fontFamily:"inherit", display:"flex", alignItems:"center", gap:6 }}
+                    >
+                      <svg width="12" height="12" viewBox="0 0 12 14" fill="none"><path d="M1 3h10M4 3V2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1m1 0v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/></svg>
+                      Remove "{personas[key].label}"
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* JSON Output */}
+            <div style={{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:10, overflow:"hidden" }}>
+              <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"10px 16px", borderBottom:`1px solid ${C.border}`, background:C.topbar }}>
+                <span style={{ fontSize:11, fontWeight:700, color:C.textFaint, letterSpacing:"0.1em" }}>GENERATED JSON</span>
+                <button
+                  onClick={handleCopy}
+                  style={{ background: copied ? C.green : "transparent", border:`1px solid ${copied ? C.green : C.border}`, color: copied ? C.topbar : C.textDim, padding:"4px 14px", borderRadius:5, fontSize:12, fontWeight:600, cursor:"pointer", fontFamily:"inherit", transition:"all 0.2s" }}
+                >
+                  {copied ? "✓ Copied!" : "Copy JSON"}
+                </button>
+              </div>
+              <pre style={{ padding:16, fontSize:12, color:C.textDim, overflowX:"auto", lineHeight:1.6, maxHeight:320, overflowY:"auto" }}>{jsonOutput}</pre>
+            </div>
+
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<PersonaAdmin />);
+  </script>
+</body>
+</html>

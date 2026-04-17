@@ -18,22 +18,94 @@
 <body>
   <div id="root"></div>
   <script type="text/babel">
-    const { useState } = React;
+    const { useState, useEffect } = React;
+
+    const STORAGE_KEY = "td_personas";
 
     const C = {
-      bg:       "#0c1120",
-      surface:  "#12192a",
-      topbar:   "#0a0e1a",
-      border:   "#1e2a40",
-      accent:   "#28c7f7",
-      green:    "#2ed37a",
-      red:      "#f24747",
-      yellow:   "#ffbf1e",
-      purple:   "#a78bfa",
-      text:     "#ecf0f6",
-      textDim:  "#8095b2",
-      textFaint:"#405165",
+      bg:        "#0c1120",
+      surface:   "#12192a",
+      topbar:    "#0a0e1a",
+      border:    "#1e2a40",
+      accent:    "#28c7f7",
+      green:     "#2ed37a",
+      red:       "#f24747",
+      yellow:    "#ffbf1e",
+      purple:    "#a78bfa",
+      text:      "#ecf0f6",
+      textDim:   "#8095b2",
+      textFaint: "#405165",
     };
+
+    /* ─────────────────────────────────────────
+       PERSONA PERMISSIONS CONFIG
+       Loaded from localStorage (set by PersonaAdmin.html).
+       Falls back to hardcoded defaults if not set.
+    ───────────────────────────────────────── */
+    const DEFAULT_PERSONAS = {
+      showroom_manager: {
+        label: "Showroom Manager",
+        badge: "Showroom",
+        color: C.yellow,
+        permissions: {
+          switchBrand:   false,
+          slotDuration:  false,
+          maxBookings:   true,
+          openTime:      true,
+          closeTime:     true,
+          activeDays:    true,
+          advanceNotice: false,
+          maxDays:       false,
+          leadTags:      true,
+          notif_0:       true,
+          notif_1:       true,
+          notif_2:       false,
+          notif_3:       false,
+        },
+      },
+      brand_manager: {
+        label: "Brand Manager",
+        badge: "Brand",
+        color: C.accent,
+        permissions: {
+          switchBrand:   true,
+          slotDuration:  true,
+          maxBookings:   true,
+          openTime:      true,
+          closeTime:     true,
+          activeDays:    true,
+          advanceNotice: true,
+          maxDays:       true,
+          leadTags:      true,
+          notif_0:       true,
+          notif_1:       true,
+          notif_2:       true,
+          notif_3:       true,
+        },
+      },
+    };
+
+    function loadPersonas() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return DEFAULT_PERSONAS;
+    }
+
+    /* PERSONAS is kept in module-level state via a custom hook so the
+       storage event from PersonaAdmin.html triggers a live re-render. */
+    function usePersonas() {
+      const [personas, setPersonas] = useState(loadPersonas);
+      useEffect(() => {
+        const onStorage = e => {
+          if (e.key === STORAGE_KEY) setPersonas(loadPersonas());
+        };
+        window.addEventListener("storage", onStorage);
+        return () => window.removeEventListener("storage", onStorage);
+      }, []);
+      return personas;
+    }
 
     const BRANDS = ["Toyota","Lexus","Honda","Jeep","Volvo","BYD UAE","BYD KSA"];
 
@@ -66,17 +138,17 @@
       COLD: { bg: "rgba(40,199,247,0.18)",  color: C.accent },
     };
 
-    const DAYS = ["S","M","T","W","T","F","S"];
+    const DAYS     = ["S","M","T","W","T","F","S"];
     const DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
     const COMMS_LOG = [
       { id:1, customer:"Mohammed Al Rashidi",  channel:"WhatsApp", type:"Booking Confirmation",  status:"Delivered", time:"Today 09:14",    vehicle:"Lexus LX 600" },
       { id:2, customer:"Sara Al Mansoori",     channel:"Email",    type:"24-hr Reminder",        status:"Opened",    time:"Today 08:50",    vehicle:"Toyota Camry" },
       { id:3, customer:"Khalid Bin Hamdan",    channel:"Call",     type:"Qualification Call",    status:"Answered",  time:"Yesterday 16:22",vehicle:"Lexus NX 350" },
-      { id:4, customer:"Fatima Al Zaabi",      channel:"WhatsApp", type:"No-Show Alert",         status:"Sent",     time:"Yesterday 11:05",vehicle:"Honda Accord" },
+      { id:4, customer:"Fatima Al Zaabi",      channel:"WhatsApp", type:"No-Show Alert",         status:"Sent",      time:"Yesterday 11:05",vehicle:"Honda Accord" },
       { id:5, customer:"Omar Al Suwaidi",      channel:"Email",    type:"Booking Confirmation",  status:"Bounced",   time:"Apr 14 · 14:30", vehicle:"Jeep Wrangler" },
       { id:6, customer:"Aisha Al Blooshi",     channel:"Call",     type:"Qualification Call",    status:"No Answer", time:"Apr 14 · 10:12", vehicle:"BYD Seal" },
-      { id:7, customer:"Hamad Al Mazrouei",   channel:"WhatsApp", type:"24-hr Reminder",        status:"Read",     time:"Apr 13 · 09:55", vehicle:"Volvo XC90" },
+      { id:7, customer:"Hamad Al Mazrouei",    channel:"WhatsApp", type:"24-hr Reminder",        status:"Read",      time:"Apr 13 · 09:55", vehicle:"Volvo XC90" },
     ];
 
     const CHANNEL_ICON = {
@@ -86,24 +158,37 @@
     };
 
     const STATUS_PILL = {
-      Delivered: { bg:"rgba(46,211,122,0.12)",  color:C.green  },
-      Read:      { bg:"rgba(46,211,122,0.12)",  color:C.green  },
-      Opened:    { bg:"rgba(46,211,122,0.12)",  color:C.green  },
-      Answered:  { bg:"rgba(46,211,122,0.12)",  color:C.green  },
-      Sent:      { bg:"rgba(40,199,247,0.12)",  color:C.accent },
-      Bounced:   { bg:"rgba(242,71,71,0.12)",   color:C.red    },
-      "No Answer":{ bg:"rgba(242,71,71,0.12)",  color:C.red    },
+      Delivered:  { bg:"rgba(46,211,122,0.12)",  color:C.green  },
+      Read:       { bg:"rgba(46,211,122,0.12)",  color:C.green  },
+      Opened:     { bg:"rgba(46,211,122,0.12)",  color:C.green  },
+      Answered:   { bg:"rgba(46,211,122,0.12)",  color:C.green  },
+      Sent:       { bg:"rgba(40,199,247,0.12)",  color:C.accent },
+      Bounced:    { bg:"rgba(242,71,71,0.12)",   color:C.red    },
+      "No Answer":{ bg:"rgba(242,71,71,0.12)",   color:C.red    },
     };
 
-    /* ─── Shared-across-all-showrooms badge ─── */
+    /* ── Small lock icon shown on locked fields ── */
+    function LockIcon() {
+      return (
+        <svg
+          width="10" height="11" viewBox="0 0 10 12" fill="none"
+          style={{ flexShrink:0, marginLeft:5, opacity:0.55 }}
+          title="Requires Brand Manager permission"
+        >
+          <rect x="1.5" y="5.5" width="7" height="6" rx="1" stroke="currentColor" strokeWidth="1.3"/>
+          <path d="M3.5 5.5V3.5a1.5 1.5 0 0 1 3 0v2" stroke="currentColor" strokeWidth="1.3"/>
+        </svg>
+      );
+    }
+
     function SharedBadge() {
       return (
         <span title="Same value applied across all showrooms" style={{
-          display: "inline-flex", alignItems: "center", gap: 3,
-          fontSize: 10, fontWeight: 600, color: C.purple,
-          background: "rgba(167,139,250,0.12)",
-          border: "1px solid rgba(167,139,250,0.25)",
-          borderRadius: 4, padding: "1px 5px", marginLeft: 6, flexShrink: 0,
+          display:"inline-flex", alignItems:"center", gap:3,
+          fontSize:10, fontWeight:600, color:C.purple,
+          background:"rgba(167,139,250,0.12)",
+          border:"1px solid rgba(167,139,250,0.25)",
+          borderRadius:4, padding:"1px 5px", marginLeft:6, flexShrink:0,
         }}>
           <svg width="8" height="8" viewBox="0 0 10 10" fill="none">
             <circle cx="5" cy="5" r="4.5" stroke="currentColor" strokeWidth="1"/>
@@ -114,19 +199,23 @@
       );
     }
 
-    function Toggle({ checked, onChange }) {
+    function Toggle({ checked, onChange, disabled }) {
       return (
         <div
-          onClick={() => onChange(!checked)}
+          onClick={() => !disabled && onChange(!checked)}
+          title={disabled ? "Requires Brand Manager permission" : undefined}
           style={{
-            width: 40, height: 22, borderRadius: 11, flexShrink: 0, cursor: "pointer",
-            background: checked ? C.green : C.border, position: "relative", transition: "background 0.2s",
+            width:40, height:22, borderRadius:11, flexShrink:0,
+            cursor: disabled ? "not-allowed" : "pointer",
+            background: checked ? (disabled ? "#1e4a32" : C.green) : C.border,
+            position:"relative", transition:"background 0.2s",
+            opacity: disabled ? 0.55 : 1,
           }}
         >
           <div style={{
-            position: "absolute", top: 3, left: checked ? 19 : 3,
-            width: 16, height: 16, borderRadius: "50%", background: "#fff",
-            transition: "left 0.2s",
+            position:"absolute", top:3, left: checked ? 19 : 3,
+            width:16, height:16, borderRadius:"50%", background:"#fff",
+            transition:"left 0.2s",
           }} />
         </div>
       );
@@ -136,8 +225,8 @@
       const s = TAG_STYLE[tag] || TAG_STYLE.COLD;
       return (
         <span style={{
-          padding: "2px 9px", borderRadius: 8, fontSize: 11, fontWeight: 700,
-          background: s.bg, color: s.color, flexShrink: 0, letterSpacing: "0.03em",
+          padding:"2px 9px", borderRadius:8, fontSize:11, fontWeight:700,
+          background:s.bg, color:s.color, flexShrink:0, letterSpacing:"0.03em",
         }}>{tag}</span>
       );
     }
@@ -145,19 +234,37 @@
     function CardLabel({ children }) {
       return (
         <div style={{
-          fontSize: 11, letterSpacing: "0.1em", color: C.textDim, fontWeight: 700,
-          marginBottom: 10, paddingBottom: 7, borderBottom: `1px solid ${C.border}`,
-          textTransform: "uppercase",
+          fontSize:11, letterSpacing:"0.1em", color:C.textDim, fontWeight:700,
+          marginBottom:10, paddingBottom:7, borderBottom:`1px solid ${C.border}`,
+          textTransform:"uppercase",
         }}>{children}</div>
       );
     }
 
-    /* label with optional shared indicator */
-    function FieldLabel({ children, shared, style }) {
+    function FieldLabel({ children, shared, locked, style }) {
       return (
-        <div style={{ display: "flex", alignItems: "center", marginBottom: 5, ...style }}>
-          <span style={{ fontSize: 12.5, color: C.textDim, fontWeight: 500 }}>{children}</span>
+        <div style={{ display:"flex", alignItems:"center", marginBottom:5, ...style }}>
+          <span style={{ fontSize:12.5, color: locked ? C.textFaint : C.textDim, fontWeight:500 }}>{children}</span>
           {shared && <SharedBadge />}
+          {locked && <LockIcon />}
+        </div>
+      );
+    }
+
+    /* Locked overlay for any block-level control (days row, etc.) */
+    function LockedOverlay({ show, children }) {
+      return (
+        <div style={{ position:"relative" }}>
+          {children}
+          {show && (
+            <div
+              title="Requires Brand Manager permission"
+              style={{
+                position:"absolute", inset:0, borderRadius:6,
+                cursor:"not-allowed", zIndex:2,
+              }}
+            />
+          )}
         </div>
       );
     }
@@ -168,12 +275,15 @@
           value={value}
           onChange={e => onChange && onChange(e.target.value)}
           disabled={!!disabled}
+          title={disabled ? "Requires Brand Manager permission" : undefined}
           style={{
-            background: disabled ? "rgba(255,255,255,0.03)" : C.bg,
-            border: `1px solid ${C.border}`, borderRadius: 6,
-            padding: "6px 10px", color: C.text, fontSize: 13.5, outline: "none",
-            fontFamily: "inherit", width: "100%",
-            opacity: disabled ? 0.7 : 1,
+            background: disabled ? "rgba(255,255,255,0.02)" : C.bg,
+            border:`1px solid ${C.border}`, borderRadius:6,
+            padding:"6px 10px", color: disabled ? C.textFaint : C.text,
+            fontSize:13.5, outline:"none",
+            fontFamily:"inherit", width:"100%",
+            opacity: disabled ? 0.6 : 1,
+            cursor: disabled ? "not-allowed" : "text",
             ...style,
           }}
         />
@@ -183,16 +293,15 @@
     function Card({ children, style }) {
       return (
         <div style={{
-          background: C.surface, border: `1px solid ${C.border}`,
-          borderRadius: 8, padding: 14, ...style,
+          background:C.surface, border:`1px solid ${C.border}`,
+          borderRadius:8, padding:14, ...style,
         }}>{children}</div>
       );
     }
 
     function CommLog({ showroom }) {
-      const { useState: useS } = React;
-      const [filter, setFilter] = useS("");
-      const [channelFilter, setChannelFilter] = useS("All");
+      const [filter, setFilter] = useState("");
+      const [channelFilter, setChannelFilter] = useState("All");
 
       const filtered = COMMS_LOG.filter(c => {
         const matchText = filter === "" ||
@@ -205,7 +314,6 @@
 
       return (
         <Card style={{ padding:0, overflow:"hidden" }}>
-          {/* Header */}
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"10px 14px", borderBottom:`1px solid ${C.border}` }}>
             <div style={{ display:"flex", alignItems:"center", gap:10 }}>
               <span style={{ fontSize:11, letterSpacing:"0.1em", color:C.textDim, fontWeight:700, textTransform:"uppercase" }}>Customer Communications Log</span>
@@ -233,14 +341,12 @@
             </div>
           </div>
 
-          {/* Table header */}
           <div style={{ display:"grid", gridTemplateColumns:"36px 1fr 110px 160px 90px 130px", gap:"0 12px", padding:"6px 14px", background:"rgba(255,255,255,0.02)", borderBottom:`1px solid ${C.border}` }}>
             {["","CUSTOMER","CHANNEL","TYPE","STATUS","TIME"].map(h => (
               <span key={h} style={{ fontSize:10, fontWeight:700, color:C.textFaint, letterSpacing:"0.08em" }}>{h}</span>
             ))}
           </div>
 
-          {/* Rows */}
           <div style={{ maxHeight:184, overflowY:"auto" }}>
             {filtered.length === 0 ? (
               <div style={{ textAlign:"center", padding:"20px 0", color:C.textFaint, fontSize:13 }}>No communications match the filter.</div>
@@ -249,20 +355,14 @@
               const sty = STATUS_PILL[c.status]   || { bg:"rgba(255,255,255,0.06)", color:C.textDim };
               return (
                 <div key={c.id} style={{ display:"grid", gridTemplateColumns:"36px 1fr 110px 160px 90px 130px", gap:"0 12px", padding:"8px 14px", alignItems:"center", borderBottom:`1px solid ${C.border}`, background: i%2===1 ? "rgba(255,255,255,0.01)" : "transparent" }}>
-                  {/* Channel icon */}
                   <div style={{ width:28, height:28, borderRadius:6, background:`${ch.color}18`, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14 }}>{ch.icon}</div>
-                  {/* Customer + vehicle */}
                   <div>
                     <div style={{ fontSize:13, fontWeight:600, color:C.text }}>{c.customer}</div>
                     <div style={{ fontSize:11, color:C.textDim }}>{c.vehicle}</div>
                   </div>
-                  {/* Channel label */}
                   <span style={{ fontSize:12.5, color:ch.color, fontWeight:600 }}>{c.channel}</span>
-                  {/* Type */}
                   <span style={{ fontSize:12.5, color:C.text }}>{c.type}</span>
-                  {/* Status pill */}
                   <span style={{ fontSize:11, fontWeight:700, color:sty.color, background:sty.bg, padding:"2px 8px", borderRadius:20, whiteSpace:"nowrap" }}>{c.status}</span>
-                  {/* Time */}
                   <span style={{ fontSize:11.5, color:C.textFaint }}>{c.time}</span>
                 </div>
               );
@@ -272,30 +372,47 @@
       );
     }
 
-    function SectionRow({ label, value, color, dot }) {
-      const dotColor = dot ? STATUS_COLOR[dot] || C.green : null;
+    /* ── Inline number input used in slot/booking cards ── */
+    function NumericInput({ value, onChange, disabled }) {
       return (
-        <div style={{ display: "flex", alignItems: "center", padding: "7px 0", borderBottom: `1px solid ${C.border}` }}>
-          <span style={{ flex: 1, fontSize: 13, color: C.text, fontWeight: 400 }}>{label}</span>
-          {dotColor && <div style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor, marginRight: 7, flexShrink: 0 }} />}
-          {value && <span style={{ fontSize: 13, fontWeight: 600, color: color || C.text }}>{value}</span>}
-        </div>
+        <input
+          value={value}
+          onChange={e => onChange && onChange(e.target.value)}
+          disabled={!!disabled}
+          title={disabled ? "Requires Brand Manager permission" : undefined}
+          style={{
+            background: disabled ? "rgba(255,255,255,0.02)" : C.bg,
+            border:`1px solid ${C.border}`, borderRadius:6,
+            padding:"7px 10px", color: disabled ? C.textFaint : C.text,
+            fontSize:15, fontWeight:600, outline:"none",
+            fontFamily:"inherit", width:72, textAlign:"center",
+            opacity: disabled ? 0.6 : 1,
+            cursor: disabled ? "not-allowed" : "text",
+          }}
+        />
       );
     }
 
     function TestDriveCommandCenter() {
-      const [activeBrand, setActiveBrand]   = useState("Lexus");
+      const PERSONAS                          = usePersonas();
+      const [persona, setPersona]             = useState("showroom_manager");
+      const [activeBrand, setActiveBrand]     = useState("Lexus");
       const [activeShowroom, setActiveShowroom] = useState(0);
-      const [search, setSearch]             = useState("");
-      const [slotDuration, setSlotDuration] = useState("60");
-      const [maxBookings, setMaxBookings]   = useState("3");
-      const [openTime, setOpenTime]         = useState("09:00 AM");
-      const [closeTime, setCloseTime]       = useState("08:00 PM");
-      const [activeDays, setActiveDays]     = useState([false,true,true,true,true,true,true]);
+      const [search, setSearch]               = useState("");
+      const [slotDuration, setSlotDuration]   = useState("60");
+      const [maxBookings, setMaxBookings]     = useState("3");
+      const [openTime, setOpenTime]           = useState("09:00 AM");
+      const [closeTime, setCloseTime]         = useState("08:00 PM");
+      const [activeDays, setActiveDays]       = useState([false,true,true,true,true,true,true]);
       const [advanceNotice, setAdvanceNotice] = useState("2 hours");
-      const [maxDays, setMaxDays]           = useState("14 days");
-      const [leadTags, setLeadTags]         = useState(LEAD_SOURCES.map(s => s.defaultTag));
-      const [notifs, setNotifs]             = useState([true,true,true,false]);
+      const [maxDays, setMaxDays]             = useState("14 days");
+      const [leadTags, setLeadTags]           = useState(LEAD_SOURCES.map(s => s.defaultTag));
+      const [notifs, setNotifs]               = useState([true,true,true,false]);
+
+      /* Fall back to first available persona if current key was removed in admin */
+      const resolvedPersona = PERSONAS[persona] ? persona : Object.keys(PERSONAS)[0];
+      const personaCfg = PERSONAS[resolvedPersona] || { label:"", color:C.accent, permissions:{} };
+      const can = key => personaCfg.permissions[key] === true;
 
       const notifLabels = [
         "WhatsApp confirmation to customer",
@@ -303,7 +420,6 @@
         "Outbound qualification call",
         "No-show alert to sales manager",
       ];
-      /* which notif rows are brand-wide */
       const notifShared = [false, false, true, true];
 
       const filteredShowrooms = SHOWROOMS.filter(s =>
@@ -324,30 +440,99 @@
               <div style={{ color:C.accent, fontSize:10, letterSpacing:"0.05em" }}>Automotive</div>
             </div>
             <span style={{ color:C.accent, fontSize:14, fontWeight:600 }}>Test Drive Command Center</span>
-            <div style={{ width:100 }} />
+
+            {/* ── Persona Switcher + Admin Link ── */}
+            <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+              <a
+                href="PersonaAdmin.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open Persona Permissions Admin"
+                style={{
+                  display:"inline-flex", alignItems:"center", gap:5,
+                  fontSize:11.5, fontWeight:600, color:C.textDim,
+                  background:"rgba(255,255,255,0.04)",
+                  border:`1px solid ${C.border}`,
+                  borderRadius:5, padding:"4px 10px",
+                  textDecoration:"none", transition:"all 0.15s",
+                }}
+                onMouseEnter={e => { e.currentTarget.style.color=C.accent; e.currentTarget.style.borderColor=C.accent; }}
+                onMouseLeave={e => { e.currentTarget.style.color=C.textDim; e.currentTarget.style.borderColor=C.border; }}
+              >
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                  <circle cx="6" cy="4.5" r="2" stroke="currentColor" strokeWidth="1.2"/>
+                  <path d="M1 11c0-2.21 2.239-4 5-4s5 1.79 5 4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+                  <path d="M9 1l2 2-2 2M11 3H8" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+                Persona Admin
+              </a>
+              <span style={{ fontSize:11, color:C.textFaint, letterSpacing:"0.04em" }}>Viewing as</span>
+              <div style={{ position:"relative", display:"inline-flex", alignItems:"center" }}>
+                <div style={{
+                  position:"absolute", left:9, pointerEvents:"none",
+                  width:7, height:7, borderRadius:"50%",
+                  background: personaCfg.color,
+                  boxShadow:`0 0 6px ${personaCfg.color}`,
+                }} />
+                <select
+                  value={resolvedPersona}
+                  onChange={e => setPersona(e.target.value)}
+                  style={{
+                    background:C.surface,
+                    border:`1px solid ${personaCfg.color}`,
+                    borderRadius:6,
+                    padding:"5px 10px 5px 22px",
+                    color: personaCfg.color,
+                    fontSize:12.5,
+                    fontWeight:600,
+                    cursor:"pointer",
+                    outline:"none",
+                    fontFamily:"inherit",
+                    appearance:"none",
+                    paddingRight:24,
+                  }}
+                >
+                  {Object.entries(PERSONAS).map(([key, p]) => (
+                    <option key={key} value={key}>{p.label}</option>
+                  ))}
+                </select>
+                {/* chevron */}
+                <svg width="10" height="6" viewBox="0 0 10 6" fill="none"
+                  style={{ position:"absolute", right:8, pointerEvents:"none", color:personaCfg.color }}>
+                  <path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+            </div>
           </div>
 
           {/* ── Brand Bar ── */}
           <div style={{ background:C.topbar, borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", height:42, flexShrink:0 }}>
-            {BRANDS.map((brand, i) => (
-              <div key={brand} style={{ display:"flex", alignItems:"center" }}>
-                <div
-                  onClick={() => setActiveBrand(brand)}
-                  style={{
-                    padding:"0 14px", height:42, display:"flex", alignItems:"center",
-                    cursor:"pointer", fontSize:13, fontWeight: brand===activeBrand ? 700 : 400,
-                    color: brand===activeBrand ? C.accent : C.textDim,
-                    position:"relative", transition:"color 0.15s",
-                  }}
-                >
-                  {brand}
-                  {brand===activeBrand && (
-                    <div style={{ position:"absolute", bottom:0, left:"50%", transform:"translateX(-50%)", width:5, height:5, background:C.accent, borderRadius:"50%" }} />
-                  )}
+            {BRANDS.map((brand, i) => {
+              const locked = !can("switchBrand");
+              const isActive = brand === activeBrand;
+              return (
+                <div key={brand} style={{ display:"flex", alignItems:"center" }}>
+                  <div
+                    onClick={() => !locked && setActiveBrand(brand)}
+                    title={locked ? "Requires Brand Manager permission" : undefined}
+                    style={{
+                      padding:"0 14px", height:42, display:"flex", alignItems:"center",
+                      cursor: locked ? "not-allowed" : "pointer",
+                      fontSize:13, fontWeight: isActive ? 700 : 400,
+                      color: isActive ? C.accent : locked ? C.textFaint : C.textDim,
+                      position:"relative", transition:"color 0.15s",
+                      opacity: locked && !isActive ? 0.5 : 1,
+                    }}
+                  >
+                    {brand}
+                    {isActive && (
+                      <div style={{ position:"absolute", bottom:0, left:"50%", transform:"translateX(-50%)", width:5, height:5, background:C.accent, borderRadius:"50%" }} />
+                    )}
+                  </div>
+                  {i < BRANDS.length-1 && <div style={{ width:1, height:20, background:C.border }} />}
                 </div>
-                {i < BRANDS.length-1 && <div style={{ width:1, height:20, background:C.border }} />}
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* ── Title Strip ── */}
@@ -419,21 +604,15 @@
                   <Card>
                     <CardLabel>Test Drive Slot</CardLabel>
 
-                    <FieldLabel shared>Slot Duration</FieldLabel>
+                    <FieldLabel shared locked={!can("slotDuration")}>Slot Duration</FieldLabel>
                     <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
-                      <input
-                        value={slotDuration} onChange={e => setSlotDuration(e.target.value)}
-                        style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:15, fontWeight:600, outline:"none", fontFamily:"inherit", width:72, textAlign:"center" }}
-                      />
+                      <NumericInput value={slotDuration} onChange={setSlotDuration} disabled={!can("slotDuration")} />
                       <span style={{ color:C.textDim, fontSize:13 }}>minutes</span>
                     </div>
 
-                    <FieldLabel>Max Bookings per Customer</FieldLabel>
+                    <FieldLabel locked={!can("maxBookings")}>Max Bookings per Customer</FieldLabel>
                     <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-                      <input
-                        value={maxBookings} onChange={e => setMaxBookings(e.target.value)}
-                        style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:15, fontWeight:600, outline:"none", fontFamily:"inherit", width:72, textAlign:"center" }}
-                      />
+                      <NumericInput value={maxBookings} onChange={setMaxBookings} disabled={!can("maxBookings")} />
                       <span style={{ color:C.textDim, fontSize:13 }}>bookings</span>
                     </div>
                   </Card>
@@ -443,26 +622,41 @@
                     <CardLabel>Operating Hours</CardLabel>
                     <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:12 }}>
                       <div>
-                        <FieldLabel>Opening Time</FieldLabel>
-                        <input value={openTime} onChange={e => setOpenTime(e.target.value)} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%" }} />
+                        <FieldLabel locked={!can("openTime")}>Opening Time</FieldLabel>
+                        <input
+                          value={openTime}
+                          onChange={e => can("openTime") && setOpenTime(e.target.value)}
+                          disabled={!can("openTime")}
+                          title={!can("openTime") ? "Requires Brand Manager permission" : undefined}
+                          style={{ background: !can("openTime") ? "rgba(255,255,255,0.02)" : C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color: !can("openTime") ? C.textFaint : C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%", opacity: !can("openTime") ? 0.6 : 1, cursor: !can("openTime") ? "not-allowed" : "text" }}
+                        />
                       </div>
                       <div>
-                        <FieldLabel>Closing Time</FieldLabel>
-                        <input value={closeTime} onChange={e => setCloseTime(e.target.value)} style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%" }} />
+                        <FieldLabel locked={!can("closeTime")}>Closing Time</FieldLabel>
+                        <input
+                          value={closeTime}
+                          onChange={e => can("closeTime") && setCloseTime(e.target.value)}
+                          disabled={!can("closeTime")}
+                          title={!can("closeTime") ? "Requires Brand Manager permission" : undefined}
+                          style={{ background: !can("closeTime") ? "rgba(255,255,255,0.02)" : C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color: !can("closeTime") ? C.textFaint : C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%", opacity: !can("closeTime") ? 0.6 : 1, cursor: !can("closeTime") ? "not-allowed" : "text" }}
+                        />
                       </div>
                     </div>
-                    <FieldLabel>Active Days</FieldLabel>
+                    <FieldLabel locked={!can("activeDays")}>Active Days</FieldLabel>
                     <div style={{ display:"flex", gap:5 }}>
                       {DAYS.map((d, i) => (
                         <button
-                          key={i} onClick={() => toggleDay(i)}
-                          title={DAY_NAMES[i]}
+                          key={i}
+                          onClick={() => can("activeDays") && toggleDay(i)}
+                          title={!can("activeDays") ? "Requires Brand Manager permission" : DAY_NAMES[i]}
                           style={{
-                            flex:1, height:30, borderRadius:5, cursor:"pointer",
+                            flex:1, height:30, borderRadius:5,
+                            cursor: !can("activeDays") ? "not-allowed" : "pointer",
                             border:`1px solid ${activeDays[i] ? C.accent : C.border}`,
                             background: activeDays[i] ? "rgba(40,199,247,0.14)" : C.bg,
                             color: activeDays[i] ? C.accent : C.textDim,
                             fontSize:12, fontWeight: activeDays[i] ? 700 : 400,
+                            opacity: !can("activeDays") ? 0.55 : 1,
                           }}
                         >{d}</button>
                       ))}
@@ -473,16 +667,22 @@
                   <Card>
                     <CardLabel>Booking Window</CardLabel>
 
-                    <FieldLabel shared>Minimum Advance Notice</FieldLabel>
+                    <FieldLabel shared locked={!can("advanceNotice")}>Minimum Advance Notice</FieldLabel>
                     <input
-                      value={advanceNotice} onChange={e => setAdvanceNotice(e.target.value)}
-                      style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%", marginBottom:12 }}
+                      value={advanceNotice}
+                      onChange={e => can("advanceNotice") && setAdvanceNotice(e.target.value)}
+                      disabled={!can("advanceNotice")}
+                      title={!can("advanceNotice") ? "Requires Brand Manager permission" : undefined}
+                      style={{ background: !can("advanceNotice") ? "rgba(255,255,255,0.02)" : C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color: !can("advanceNotice") ? C.textFaint : C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%", marginBottom:12, opacity: !can("advanceNotice") ? 0.6 : 1, cursor: !can("advanceNotice") ? "not-allowed" : "text" }}
                     />
 
-                    <FieldLabel shared>Max Days in Advance</FieldLabel>
+                    <FieldLabel shared locked={!can("maxDays")}>Max Days in Advance</FieldLabel>
                     <input
-                      value={maxDays} onChange={e => setMaxDays(e.target.value)}
-                      style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color:C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%" }}
+                      value={maxDays}
+                      onChange={e => can("maxDays") && setMaxDays(e.target.value)}
+                      disabled={!can("maxDays")}
+                      title={!can("maxDays") ? "Requires Brand Manager permission" : undefined}
+                      style={{ background: !can("maxDays") ? "rgba(255,255,255,0.02)" : C.bg, border:`1px solid ${C.border}`, borderRadius:6, padding:"7px 10px", color: !can("maxDays") ? C.textFaint : C.text, fontSize:14, fontWeight:600, outline:"none", fontFamily:"inherit", width:"100%", opacity: !can("maxDays") ? 0.6 : 1, cursor: !can("maxDays") ? "not-allowed" : "text" }}
                     />
                   </Card>
                 </div>
@@ -498,20 +698,20 @@
                       <span style={{ fontSize:11, fontWeight:700, color:C.textFaint, letterSpacing:"0.07em" }}>PRIORITY</span>
                       <span style={{ fontSize:11, fontWeight:700, color:C.textFaint, letterSpacing:"0.07em" }}>EDIT</span>
 
-                      {LEAD_SOURCES.map((s, i) => (
-                        [
-                          <span key={`l${i}`} style={{ fontSize:13, color:C.text, padding:"5px 0", borderTop:`1px solid ${C.border}` }}>{s.label}</span>,
-                          <span key={`t${i}`} style={{ borderTop:`1px solid ${C.border}`, paddingTop:5 }}><Tag tag={leadTags[i]} /></span>,
-                          <select
-                            key={`s${i}`}
-                            value={leadTags[i]}
-                            onChange={e => setLeadTags(t => t.map((v,idx) => idx===i ? e.target.value : v))}
-                            style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:5, padding:"4px 6px", color:C.text, fontSize:12, cursor:"pointer", outline:"none", fontFamily:"inherit", borderTop:`1px solid ${C.border}`, marginTop:5 }}
-                          >
-                            <option>HOT</option><option>WARM</option><option>COLD</option>
-                          </select>
-                        ]
-                      ))}
+                      {LEAD_SOURCES.map((s, i) => [
+                        <span key={`l${i}`} style={{ fontSize:13, color:C.text, padding:"5px 0", borderTop:`1px solid ${C.border}` }}>{s.label}</span>,
+                        <span key={`t${i}`} style={{ borderTop:`1px solid ${C.border}`, paddingTop:5 }}><Tag tag={leadTags[i]} /></span>,
+                        <select
+                          key={`s${i}`}
+                          value={leadTags[i]}
+                          onChange={e => can("leadTags") && setLeadTags(t => t.map((v,idx) => idx===i ? e.target.value : v))}
+                          disabled={!can("leadTags")}
+                          title={!can("leadTags") ? "Requires Brand Manager permission" : undefined}
+                          style={{ background:C.bg, border:`1px solid ${C.border}`, borderRadius:5, padding:"4px 6px", color: !can("leadTags") ? C.textFaint : C.text, fontSize:12, cursor: !can("leadTags") ? "not-allowed" : "pointer", outline:"none", fontFamily:"inherit", borderTop:`1px solid ${C.border}`, marginTop:5, opacity: !can("leadTags") ? 0.55 : 1 }}
+                        >
+                          <option>HOT</option><option>WARM</option><option>COLD</option>
+                        </select>,
+                      ])}
                     </div>
                   </Card>
 
@@ -519,11 +719,11 @@
                   <Card>
                     <CardLabel>Lead Sources Enabled <SharedBadge /></CardLabel>
                     {[
-                      { label:"Website / Digital",  status:"green",  text:"Enabled" },
-                      { label:"Phone / Call Centre", status:"green",  text:"Enabled" },
-                      { label:"Walk-in Showroom",    status:"green",  text:"Enabled" },
-                      { label:"WhatsApp",            status:"green",  text:"Enabled" },
-                      { label:"Blue",                status:"red",    text:"Pending" },
+                      { label:"Website / Digital",   status:"green",  text:"Enabled" },
+                      { label:"Phone / Call Centre",  status:"green",  text:"Enabled" },
+                      { label:"Walk-in Showroom",     status:"green",  text:"Enabled" },
+                      { label:"WhatsApp",             status:"green",  text:"Enabled" },
+                      { label:"Blue",                 status:"red",    text:"Pending" },
                     ].map((s, i, arr) => (
                       <div key={s.label} style={{ display:"flex", alignItems:"center", padding:"7px 0", borderBottom: i < arr.length-1 ? `1px solid ${C.border}` : "none" }}>
                         <span style={{ flex:1, fontSize:13, color:C.text }}>{s.label}</span>
@@ -540,17 +740,21 @@
                   {/* Notifications */}
                   <Card>
                     <CardLabel>Notifications &amp; Alerts</CardLabel>
-                    {notifLabels.map((label, i) => (
-                      <div key={label} style={{ display:"flex", alignItems:"center", padding:"7px 0", borderBottom: i < notifLabels.length-1 ? `1px solid ${C.border}` : "none" }}>
-                        <div style={{ flex:1 }}>
-                          <div style={{ display:"flex", alignItems:"center" }}>
-                            <span style={{ fontSize:13, color: notifs[i] ? C.text : C.textDim }}>{label}</span>
-                            {notifShared[i] && <SharedBadge />}
+                    {notifLabels.map((label, i) => {
+                      const locked = !can(`notif_${i}`);
+                      return (
+                        <div key={label} style={{ display:"flex", alignItems:"center", padding:"7px 0", borderBottom: i < notifLabels.length-1 ? `1px solid ${C.border}` : "none" }}>
+                          <div style={{ flex:1 }}>
+                            <div style={{ display:"flex", alignItems:"center" }}>
+                              <span style={{ fontSize:13, color: locked ? C.textFaint : notifs[i] ? C.text : C.textDim }}>{label}</span>
+                              {notifShared[i] && <SharedBadge />}
+                              {locked && <LockIcon />}
+                            </div>
                           </div>
+                          <Toggle checked={notifs[i]} onChange={() => toggleNotif(i)} disabled={locked} />
                         </div>
-                        <Toggle checked={notifs[i]} onChange={() => toggleNotif(i)} />
-                      </div>
-                    ))}
+                      );
+                    })}
                   </Card>
 
                   {/* API Sync */}
